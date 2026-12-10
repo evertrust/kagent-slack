@@ -83,3 +83,37 @@ def test_ask_agent_sends_a2a_1_0_and_reuses_the_session(monkeypatch):
     assert body["params"]["message"]["role"] == "ROLE_USER"
     assert "contextId" not in body["params"]["message"]
     assert json.loads(second.content)["params"]["message"]["contextId"] == "session-1"
+
+
+def test_incident_and_mention_share_the_thread_session(monkeypatch):
+    calls, posts = [], []
+
+    async def fake_ask_agent(agent, text, context_id):
+        calls.append((agent, context_id))
+        return "answer", "session-1"
+
+    class Client:
+        async def chat_postMessage(self, **kwargs):
+            posts.append(kwargs)
+
+    class Context:
+        bot_user_id = "UBOT"
+
+    monkeypatch.setattr(handlers, "ask_agent", fake_ask_agent)
+    monkeypatch.setattr(handlers, "ALERTS_CHANNEL", "CALERTS")
+    incident = {"channel": "CALERTS", "ts": "1.0", "bot_id": "BX", "text": f"*New incident for demo-horizon *\n{PROD_503}"}
+
+    async def run():
+        for ignored in (
+            {**incident, "thread_ts": "0.5"},
+            {**incident, "subtype": "message_changed"},
+            {**incident, "channel": "COTHER"},
+            {k: v for k, v in incident.items() if k != "bot_id"},
+        ):
+            await handlers.on_message(ignored, Client())
+        await handlers.on_message(incident, Client())
+        await handlers.on_mention({"channel": "CALERTS", "ts": "2.0", "thread_ts": "1.0", "text": "<@UBOT> why?"}, Context(), Client())
+
+    asyncio.run(run())
+    assert calls == [("kagent/observability-triage", None), ("kagent/observability-triage", "session-1")]
+    assert [(p["channel"], p["thread_ts"], p["markdown_text"]) for p in posts] == [("CALERTS", "1.0", "answer")] * 2
