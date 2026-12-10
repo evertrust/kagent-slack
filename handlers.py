@@ -86,7 +86,8 @@ async def reply(client, channel: str, thread_ts: str, text: str):
             answer, sessions[key] = await ask_agent(CHANNEL_AGENTS.get(channel, DEFAULT_AGENT), text, sessions.get(key))
         except Exception:
             logging.exception("kagent call failed for %s", key)
-            answer = "Sorry, the call to the agent failed."
+            sessions.pop(key, None)  # a dead session (expired or deleted) would fail every later call
+            answer = "Sorry, the call to the agent failed. The next message in this thread starts a new session."
     await client.chat_postMessage(channel=channel, thread_ts=thread_ts, markdown_text=answer[:12000])
 
 
