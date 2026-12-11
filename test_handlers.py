@@ -20,6 +20,11 @@ PROD_503 = "*Monitor:* demo-horizon\n*Cause:* Status 503\n*Checked URL:* `GET <h
     [
         (f"*New incident for demo-horizon *\n{STAGING_503}", False),
         (f"*New incident for demo-horizon *\n{PROD_503}", True),
+        # Only the checked URL's host counts: not a staging URL elsewhere, not a lookalike host.
+        (f"*New incident for demo-horizon *\n{PROD_503}\n*Runbook:* https://wiki.staging.evertrust.io/503", True),
+        ("*New incident for x *\n*Cause:* Status 503\n*Checked URL:* `GET https://a.staging.evertrust.io.example.com/`", True),
+        ("*New incident for x *\n*Cause:* Status 503\n*Checked URL:* `GET https://a.b.staging.evertrust.io/api/v1`", False),
+        ("*New incident for x *\nStatus 503\nChecked URL\nGET <https://a.staging.evertrust.io/|a.staging.evertrust.io>", False),
         ("*New incident for demo-horizon *\n*Cause:* Timeout\n*Checked URL:* https://demo.staging.evertrust.io", True),
         ("*New incident for Grafana: Container is repeatedly restarting *\n*Cause:* restarts", True),
         ("*Automatically resolved* New incident for demo-horizon", False),

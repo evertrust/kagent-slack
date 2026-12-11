@@ -4,6 +4,7 @@ import logging
 import os
 import re
 from collections import defaultdict
+from urllib.parse import urlparse
 
 import httpx
 from a2a.client import ClientConfig, ClientFactory
@@ -23,6 +24,8 @@ INVESTIGATION_PROMPT = (
 )
 
 INCIDENT = re.compile(r"^[\s*_]*New incident for", re.MULTILINE)
+# "*Checked URL:* `GET https://host/path`", the URL possibly wrapped in Slack's <...|label>
+CHECKED_URL = re.compile(r"Checked URL\W*(?:[A-Z]+\s+)?<?(https?://[^\s>|`]+)")
 THOUGHT = "kagent.dev/a2a/thought"
 
 # The factory adds the A2A-Version: 1.0 header to this client. Agent turns take minutes.
@@ -55,8 +58,9 @@ def message_text(event: dict) -> str:
 
 def should_investigate(text: str) -> bool:
     """Better Stack incident rules: new incidents only, minus resolutions and staging 503s."""
-    # A Better Stack uptime incident shows a single URL: the checked one.
-    staging_503 = "Status 503" in text and ".staging.evertrust.io" in text
+    url = CHECKED_URL.search(text)
+    host = (urlparse(url.group(1)).hostname or "") if url else ""
+    staging_503 = "Status 503" in text and host.endswith(".staging.evertrust.io")
     return bool(INCIDENT.search(text)) and "Automatically resolved" not in text and not staging_503
 
 
