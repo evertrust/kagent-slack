@@ -13,7 +13,6 @@ from a2a.types import AgentCard, AgentInterface, Role, SendMessageRequest
 from slack_bolt.async_app import AsyncApp
 
 KAGENT_URL = os.environ.get("KAGENT_URL", "http://127.0.0.1:8083").rstrip("/")
-DEFAULT_AGENT = os.environ.get("DEFAULT_AGENT", "kagent/platform-assistant")
 CHANNEL_AGENTS = json.loads(os.environ.get("CHANNEL_AGENTS", "{}"))
 ALERTS_CHANNEL = os.environ.get("ALERTS_CHANNEL", "")
 
@@ -84,10 +83,14 @@ async def ask_agent(agent: str, text: str, context_id: str | None) -> tuple[str,
 
 async def reply(client, channel: str, thread_ts: str, text: str):
     """Send text to the channel's agent in the thread's session and post the answer in the thread."""
+    agent = CHANNEL_AGENTS.get(channel)
+    if not agent:
+        logging.warning("no agent mapped to channel %s in CHANNEL_AGENTS, message ignored", channel)
+        return
     key = f"{channel}:{thread_ts}"
     async with locks[key]:
         try:
-            answer, sessions[key] = await ask_agent(CHANNEL_AGENTS.get(channel, DEFAULT_AGENT), text, sessions.get(key))
+            answer, sessions[key] = await ask_agent(agent, text, sessions.get(key))
         except Exception:
             logging.exception("kagent call failed for %s", key)
             sessions.pop(key, None)  # a dead session (expired or deleted) would fail every later call
