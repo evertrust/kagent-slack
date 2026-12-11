@@ -7,7 +7,7 @@ on:
 
 jobs:
   build:
-    runs-on: ${{ vars.RUNS_ON }}
+    runs-on: ${{ vars.RUNS_ON || 'ubuntu-latest' }}
     permissions:
       contents: read
       id-token: write
