@@ -106,7 +106,7 @@ def test_incident_and_mention_share_the_thread_session(monkeypatch):
     calls, posts = [], []
 
     async def fake_ask_agent(agent, text, context_id):
-        calls.append((agent, context_id))
+        calls.append((agent, text, context_id))
         return "answer", "session-1"
 
     class Client:
@@ -132,5 +132,7 @@ def test_incident_and_mention_share_the_thread_session(monkeypatch):
         await handlers.on_mention({"channel": "CALERTS", "ts": "2.0", "thread_ts": "1.0", "text": "<@UBOT> why?"}, Context(), Client())
 
     asyncio.run(run())
-    assert calls == [("kagent/observability-triage", None), ("kagent/observability-triage", "session-1")]
+    # The trigger line is a contract with the platform-triage prompt. CALERTS is unmapped, so it gets the default agent.
+    trigger = f"Better Stack incident posted in the alerts channel:\n\n{incident['text']}"
+    assert calls == [("kagent/platform-assistant", trigger, None), ("kagent/platform-assistant", "why?", "session-1")]
     assert [(p["channel"], p["thread_ts"], p["markdown_text"]) for p in posts] == [("CALERTS", "1.0", "answer")] * 2

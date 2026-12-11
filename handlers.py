@@ -13,15 +13,12 @@ from a2a.types import AgentCard, AgentInterface, Role, SendMessageRequest
 from slack_bolt.async_app import AsyncApp
 
 KAGENT_URL = os.environ.get("KAGENT_URL", "http://127.0.0.1:8083").rstrip("/")
-DEFAULT_AGENT = os.environ.get("DEFAULT_AGENT", "kagent/observability-triage")
+DEFAULT_AGENT = os.environ.get("DEFAULT_AGENT", "kagent/platform-assistant")
 CHANNEL_AGENTS = json.loads(os.environ.get("CHANNEL_AGENTS", "{}"))
 ALERTS_CHANNEL = os.environ.get("ALERTS_CHANNEL", "")
 
-INVESTIGATION_PROMPT = (
-    "Investigate this incident posted in our alerts channel. Answer in English, short, with: "
-    "likely cause, evidence (the queries you ran and Grafana links), suggested next action, "
-    "and your confidence. Do not ask questions; answer with what you can find.\n\n"
-)
+# The alerts channel's agent holds the instructions and keys on this exact line: do not reword it.
+INCIDENT_TRIGGER = "Better Stack incident posted in the alerts channel:\n\n"
 
 INCIDENT = re.compile(r"^[\s*_]*New incident for", re.MULTILINE)
 # "*Checked URL:* `GET https://host/path`", the URL possibly wrapped in Slack's <...|label>
@@ -114,7 +111,7 @@ async def on_message(event, client):
         return
     text = message_text(event)
     if should_investigate(text):
-        await reply(client, event["channel"], event["ts"], INVESTIGATION_PROMPT + text)
+        await reply(client, event["channel"], event["ts"], INCIDENT_TRIGGER + text)
 
 
 def register_handlers(app: AsyncApp):
