@@ -75,8 +75,11 @@ async def ask_agent(agent: str, text: str, context_id: str | None) -> tuple[str,
     message = new_text_message(text, context_id=context_id, role=Role.ROLE_USER)
     async for response in factory.create(card).send_message(SendMessageRequest(message=message)):
         task = response.task
+        # kagent returns a timeline: one artifact per model turn (text, then tool calls), one per tool result.
+        # The answer is the last turn with text; earlier texts only announce tool calls.
         # A task paused for input has no artifact; its question is in the status message.
-        parts = [p for a in task.artifacts for p in a.parts] or task.status.message.parts or response.message.parts
+        turns = [a.parts for a in task.artifacts if any(p.text for p in a.parts)]
+        parts = (turns[-1] if turns else []) or task.status.message.parts or response.message.parts
         answer = "\n".join(p.text for p in parts if p.text and not (THOUGHT in p.metadata and p.metadata[THOUGHT]))
         return answer or "The agent returned no text.", task.context_id or response.message.context_id
     raise RuntimeError("no response from the agent")

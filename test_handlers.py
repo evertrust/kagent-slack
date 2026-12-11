@@ -65,11 +65,23 @@ def test_ask_agent_sends_a2a_1_0_and_reuses_the_session(monkeypatch):
             "id": "task-1",
             "contextId": "session-1",
             "status": {"state": "TASK_STATE_COMPLETED"},
+            # kagent's timeline: a turn announcing a tool call, the tool result, then the final turn.
             "artifacts": [
                 {
                     "artifactId": "a1",
+                    "parts": [
+                        {"text": "I'll look up the metric first."},
+                        {"data": {"id": "c1", "name": "query", "args": {}}, "metadata": {"kagent.dev/a2a/part-type": "function_call"}},
+                    ],
+                },
+                {
+                    "artifactId": "a2",
+                    "parts": [{"data": {"id": "c1", "name": "query", "response": {}}, "metadata": {"kagent.dev/a2a/part-type": "function_response"}}],
+                },
+                {
+                    "artifactId": "a3",
                     "parts": [{"text": "thinking...", "metadata": {"kagent.dev/a2a/thought": True}}, {"text": "42"}],
-                }
+                },
             ],
         }
         return httpx.Response(200, json={"jsonrpc": "2.0", "id": json.loads(request.content)["id"], "result": {"task": task}})
